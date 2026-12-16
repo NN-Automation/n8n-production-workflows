@@ -1,6 +1,6 @@
 # n8n Automation & System Integrations Portfolio
 
-Production-grade automation workflows, AI pipelines, and ChatOps infrastructure tools built with **n8n**, **PostgreSQL**, **PGVector**, **Carbone**, **OpenAI**, **Anthropic**, and **Telegram**.
+Production-grade automation workflows, AI pipelines, and ChatOps infrastructure tools built with **n8n**, **PostgreSQL**, **PGVector**, **Carbone**, **OpenAI**, **Anthropic**, **Google Cloud**, and **Telegram**.
 
 *\*Tasks taken from freelance job postings; proof of concept / production-ready templates. Sanitized for portfolio display; credentials and client-specific data removed.*
 
@@ -11,7 +11,7 @@ Production-grade automation workflows, AI pipelines, and ChatOps infrastructure 
 2. [RAG-Based Knowledge Base & Semantic Search Bot](#2-rag-based-knowledge-base--semantic-search-bot)
 3. [Telegram VPS Management Bot](#3-telegram-vps-management-bot)
 4. [Resilient AI Content Pipeline & Buffer Gatekeeper](#4-resilient-ai-content-pipeline--buffer-gatekeeper)
-5. [Automated LLM Quota Guard & Billing Failover](#5-automated-llm-quota-guard--billing-failover)
+5. [AI Spend Limiter](#5-ai-spend-limiter)
 
 ---
 
@@ -87,13 +87,12 @@ A Telegram trigger receives either a message or a file. If a file is provided, b
 *Tasks taken from freelance job postings; proof of concept / production-ready template\**
 
 ![Webhook Buffer Gatekeeper](buffer.png)
-![Resilient AI Content Pipeline](handler.png)
 
 **Technical Specifications:** High-throughput content and data pipelines often suffer from noisy incoming payloads, rate-limit errors, and single-provider LLM outages. The system needed to ingest external events safely, buffer them in a database, process items in batches with dynamic model routing, and clean up processed records automatically.
 
 **Solution:**
-* **First Workflow (Webhook Ingestion & Buffer Gatekeeper):** Receives incoming data via a POST Webhook, filters and validates payloads through custom logic, formats the structure, and inserts valid records into a PostgreSQL buffer table while dropping irrelevant traffic.
-* **Second Workflow (Queue Handler & Dual-LLM Execution):** Triggered on a schedule to pull pending records from the PostgreSQL buffer and iterate over them in batches. Routes tasks through a primary AI agent (OpenAI) with automatic fallback to a secondary provider (Anthropic Claude) on failure, parses and filters the output, applies rate-limit delays (`Wait`), publishes results to Telegram, and removes processed items from the buffer.
+* **Webhook Ingestion & Buffer Gatekeeper:** Receives incoming data via a POST Webhook, filters and validates payloads through custom logic, formats the structure, and inserts valid records into a PostgreSQL buffer table while dropping irrelevant traffic.
+* **Queued Batch Processing:** Works together with downstream scheduled queue handling to pull pending records, process them safely, apply rate-limit controls, deliver outputs, and remove processed items from the buffer.
 
 **Tech Stack:** n8n, PostgreSQL, OpenAI, Anthropic, JavaScript, Telegram.
 
@@ -104,27 +103,32 @@ A Telegram trigger receives either a message or a file. If a file is provided, b
 * Can be paired with a centralized error handler to route alerts to messengers and email.
 * Designed for reliable queued execution with automatic state cleanup after delivery.
 
-**Result:** Incoming payloads are validated and buffered cleanly, LLM failures are absorbed via automatic fallback, and processed queue items are published and purged without manual intervention.
+**Result:** Incoming payloads are validated and buffered cleanly, downstream processing stays protected against spikes, and processed queue items are delivered and purged without manual intervention.
 
 ---
 
-## 5. Automated LLM Quota Guard & Billing Failover
-*Tasks taken from freelance job postings; proof of concept / production-ready template\**
+## 5. AI Spend Limiter
+*Tasks taken from freelance job postings; not put into production\**
 
-**Technical Specifications:** Exhausted API credits or sudden quota limits can silently disrupt automated AI pipelines if nobody notices billing warnings in time. The system needed to monitor incoming billing alerts automatically and switch execution flags so workflows could continue operating on cost-effective or fallback configurations.
+![AI Spend Limiter & Mode Switcher](limit-panel.png)
+![Batch Processor & Dynamic Mode Routing](handler.png)
+
+**Task:** Automatically switch AI operating modes whenever spending crosses a specified financial threshold.
 
 **Solution:**
-**First Workflow (Quota Alert Monitor & Flag Switcher):** Watches incoming emails via Gmail Trigger for billing or quota threshold notifications, extracts and evaluates the alert conditions, and updates a feature/routing flag in PostgreSQL when a limit condition is met. Immediately sends a status notification to Telegram so operators know the failover state has changed.
+Data is routed for processing depending on the current position of the mode switch: into the main AI processor, into a low-cost processor, or kept in a dump when processing is not currently needed. The processing mode can be changed on the fly while a batch of data is being processed.
+An email trigger receives a message warning that AI usage limits are running out; the switch reacts to the message automatically by setting the mode to collect data into dumps without further processing and sends a message to the user in Telegram awaiting further instructions. Control is performed via a Telegram panel.
 
-**Tech Stack:** n8n, Gmail, PostgreSQL, Telegram.
+**Optional Project Modifications:**
+* Modes can also be switched from other messengers or websites, depending on the technical capabilities of the source.
+* Backup AI models can be added in case the primary ones fail.
+* Alternative messengers can be used to receive notifications.
+* A centralized error handler can be connected to send messages on error to technically supported messengers and email channels.
+* Can be launched on both a VPS and a local machine.
 
-**Optional Features & Scalability:**
-* Deployable on both VPS and local machines.
-* Can trigger multiple downstream actions beyond database flags (pausing schedules, switching models, or notifying on-call channels).
-* Supports integration with a centralized error handler for multi-channel incident alerts.
-* Scalable across multiple environments and projects sharing a centralized configuration store.
+**Tech Stack:** n8n, PostgreSQL, Telegram, OpenAI, Google Cloud.
 
-**Result:** Quota and billing alerts are detected automatically, database routing flags update without delay, and operators receive instant visibility in Telegram.
+**Result:** AI and Telegram were not taken down by request volume; when limits were reached, the operating mode switched automatically and could be changed mid-batch, and all change notifications reached the user.
 
 ---
 
