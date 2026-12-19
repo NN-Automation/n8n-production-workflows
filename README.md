@@ -134,3 +134,4 @@ An email trigger receives a message warning that AI usage limits are running out
 
 ## Contact
 * **Telegram:** `@newgate76`
+* **LinkedIn:** `www.linkedin.com/in/nikolai-lesogorov-491978456`
